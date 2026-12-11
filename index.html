@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Home Control Center – tillbaka till appen</title>
+<style>
+  body { font: 17px/1.5 -apple-system, system-ui, sans-serif; background: #f4f2ee; color: #222; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  main { max-width: 32rem; padding: 2rem; text-align: center; }
+  a { color: #1b5e45; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Skickar dig tillbaka till Home Control Center…</h1>
+  <p id="msg">Ett ögonblick.</p>
+</main>
+<script>
+/*
+ * Studsida för bankens BankID-omdirigering (Enable Banking kräver https).
+ * Sidan sparar och skickar ingenting någonstans – den läser bara adressfältet och
+ * skickar webbläsaren vidare till HCC-servern i ditt eget nätverk.
+ * Appens adress bärs i state-parametern ("<slump>.<base64url(origin)>") och godtas
+ * bara om den pekar på localhost eller ett privat nätverk, så sidan kan inte
+ * användas för att skicka någon vidare till en godtycklig webbplats.
+ */
+(function () {
+  var msg = document.getElementById('msg');
+  function fail(t) { msg.textContent = t; }
+  var q = new URLSearchParams(location.search);
+  var state = q.get('state') || '';
+  var dot = state.lastIndexOf('.');
+  if (dot < 0) return fail('Saknar uppgift om vart du ska skickas. Starta kopplingen igen från appen.');
+  var origin;
+  try {
+    var b = state.slice(dot + 1).replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    origin = new URL(atob(b));
+  } catch (e) { return fail('Ogiltig returadress. Starta kopplingen igen från appen.'); }
+  var h = origin.hostname;
+  var priv = h === 'localhost' || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /\.(local|lan|home\.arpa)$/.test(h) || h === '[::1]';
+  if (!/^https?:$/.test(origin.protocol) || !priv || origin.username || origin.password) {
+    return fail('Returadressen pekar inte på ett hemnätverk och följs därför inte.');
+  }
+  var out = new URLSearchParams();
+  ['code', 'state', 'error', 'error_description'].forEach(function (k) { var v = q.get(k); if (v !== null) out.set(k, v); });
+  location.replace(origin.origin + '/api/finance/connect/callback?' + out.toString());
+})();
+</script>
+<noscript>JavaScript behövs för att skicka dig tillbaka till appen.</noscript>
+</body>
+</html>
